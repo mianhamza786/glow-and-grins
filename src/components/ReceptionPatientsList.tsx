@@ -2,8 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { updatePatientAction } from "@/app/actions/reception";
-import type { Patient } from "@/lib/db/types";
-import { formatDateTime, isRegisteredToday } from "@/lib/utils";
+import type { Patient, VisitWithDetails } from "@/lib/db/types";
+import { formatCurrency, formatDateTime, isRegisteredToday } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -15,12 +15,37 @@ import {
   Textarea,
 } from "./ui";
 
-export function ReceptionPatientsList({ patients }: { patients: Patient[] }) {
+function patientVisitSummary(visits: VisitWithDetails[]) {
+  const procedures = [...new Set(visits.map((v) => v.procedureName).filter(Boolean))];
+  const doctors = [...new Set(visits.map((v) => v.doctor?.name).filter(Boolean))];
+  const billBeforeDiscount = visits.reduce((s, v) => s + (v.originalAmount || 0), 0);
+  const billAfterDiscount = visits.reduce((s, v) => s + (v.totalPaid || 0), 0);
+  const discountTotal = visits.reduce((s, v) => s + (v.discount || 0), 0);
+  return { procedures, doctors, billBeforeDiscount, billAfterDiscount, discountTotal, visits };
+}
+
+export function ReceptionPatientsList({
+  patients,
+  visits,
+}: {
+  patients: Patient[];
+  visits: VisitWithDetails[];
+}) {
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const visitsByPatient = useMemo(() => {
+    const map = new Map<string, VisitWithDetails[]>();
+    for (const v of visits) {
+      const list = map.get(v.patientId) ?? [];
+      list.push(v);
+      map.set(v.patientId, list);
+    }
+    return map;
+  }, [visits]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -29,11 +54,14 @@ export function ReceptionPatientsList({ patients }: { patients: Patient[] }) {
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.phone.includes(q) ||
-        p.cnic.toLowerCase().includes(q)
+        (p.cnic ?? "").toLowerCase().includes(q)
     );
   }, [patients, search]);
 
   const editing = editingId ? patients.find((p) => p.id === editingId) : null;
+  const editingSummary = editing
+    ? patientVisitSummary(visitsByPatient.get(editing.id) ?? [])
+    : null;
 
   return (
     <div className="space-y-6">
@@ -74,20 +102,60 @@ export function ReceptionPatientsList({ patients }: { patients: Patient[] }) {
             <input type="hidden" name="id" value={editing.id} />
             <div>
               <Label>Patient Name</Label>
-              <Input name="name" defaultValue={editing.name} required />
+              <Input name="name" defaultValue={editing.name ?? ""} required />
             </div>
             <div>
               <Label>Phone Number</Label>
-              <Input name="phone" defaultValue={editing.phone} required />
+              <Input name="phone" defaultValue={editing.phone ?? ""} required />
             </div>
             <div>
               <Label>CNIC Number</Label>
-              <Input name="cnic" defaultValue={editing.cnic} />
+              <Input name="cnic" defaultValue={editing.cnic ?? ""} />
             </div>
             <div className="md:col-span-2">
               <Label>Address</Label>
-              <Textarea name="address" defaultValue={editing.address} />
+              <Textarea name="address" defaultValue={editing.address ?? ""} />
             </div>
+
+            {editingSummary ? (
+              <div className="md:col-span-2 rounded-xl border border-line bg-blush/25 px-4 py-3 text-sm">
+                <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                  Visit summary
+                </p>
+                <div className="grid gap-2 md:grid-cols-2">
+                  <p>
+                    <span className="text-muted">Doctor(s): </span>
+                    <strong>{editingSummary.doctors.join(", ") || "—"}</strong>
+                  </p>
+                  <p>
+                    <span className="text-muted">Procedure(s): </span>
+                    <strong>{editingSummary.procedures.join(", ") || "—"}</strong>
+                  </p>
+                  <p>
+                    <span className="text-muted">Bill before discount: </span>
+                    <strong>{formatCurrency(editingSummary.billBeforeDiscount)}</strong>
+                  </p>
+                  <p>
+                    <span className="text-muted">Bill after discount: </span>
+                    <strong className="text-rose-dark">
+                      {formatCurrency(editingSummary.billAfterDiscount)}
+                    </strong>
+                  </p>
+                </div>
+                {editingSummary.visits.length > 0 ? (
+                  <ul className="mt-3 space-y-1 border-t border-line/70 pt-3 text-xs text-muted">
+                    {editingSummary.visits.map((v) => (
+                      <li key={v.id}>
+                        {formatDateTime(v.visitDate)} · {v.procedureName} · Dr.{" "}
+                        {v.doctor?.name ?? "—"} · {formatCurrency(v.originalAmount)} →{" "}
+                        {formatCurrency(v.totalPaid)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="md:col-span-2 flex flex-wrap gap-2">
               <Button type="submit" disabled={pending}>
                 {pending ? "Saving…" : "Save Changes"}
@@ -119,20 +187,22 @@ export function ReceptionPatientsList({ patients }: { patients: Patient[] }) {
           <EmptyState message="No patients registered yet." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[980px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th className="py-3 pr-3 font-medium">Registered</th>
                   <th className="py-3 pr-3 font-medium">Name</th>
                   <th className="py-3 pr-3 font-medium">Phone</th>
-                  <th className="py-3 pr-3 font-medium">CNIC</th>
-                  <th className="py-3 pr-3 font-medium">Address</th>
+                  <th className="py-3 pr-3 font-medium">Doctor</th>
+                  <th className="py-3 pr-3 font-medium">Procedures</th>
+                  <th className="py-3 pr-3 font-medium">Bill</th>
                   <th className="py-3 text-right font-medium">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((p) => {
                   const canEdit = isRegisteredToday(p.createdAt);
+                  const summary = patientVisitSummary(visitsByPatient.get(p.id) ?? []);
                   return (
                     <tr key={p.id} className="border-b border-line/70 align-top">
                       <td className="py-3 pr-3 whitespace-nowrap">
@@ -143,10 +213,51 @@ export function ReceptionPatientsList({ patients }: { patients: Patient[] }) {
                           <Badge tone="warning">Locked</Badge>
                         )}
                       </td>
-                      <td className="py-3 pr-3 font-medium">{p.name}</td>
-                      <td className="py-3 pr-3">{p.phone}</td>
-                      <td className="py-3 pr-3">{p.cnic || "—"}</td>
-                      <td className="py-3 pr-3 max-w-[220px]">{p.address || "—"}</td>
+                      <td className="py-3 pr-3">
+                        <div className="font-medium">{p.name}</div>
+                        <div className="text-xs text-muted">{p.cnic || "No CNIC"}</div>
+                        {p.address ? (
+                          <div className="mt-1 max-w-[180px] text-xs text-muted">{p.address}</div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 pr-3 whitespace-nowrap">{p.phone}</td>
+                      <td className="py-3 pr-3 max-w-[160px]">
+                        {summary.doctors.length > 0 ? summary.doctors.join(", ") : "—"}
+                      </td>
+                      <td className="py-3 pr-3 max-w-[220px]">
+                        {summary.procedures.length > 0 ? (
+                          <ul className="space-y-1">
+                            {summary.procedures.map((name) => (
+                              <li key={name}>{name}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-3 pr-3 whitespace-nowrap">
+                        {summary.visits.length === 0 ? (
+                          "—"
+                        ) : (
+                          <div className="space-y-1">
+                            <div>
+                              <span className="text-muted">Before: </span>
+                              {formatCurrency(summary.billBeforeDiscount)}
+                            </div>
+                            <div>
+                              <span className="text-muted">After: </span>
+                              <span className="font-medium text-rose-dark">
+                                {formatCurrency(summary.billAfterDiscount)}
+                              </span>
+                            </div>
+                            {summary.discountTotal > 0 ? (
+                              <div className="text-xs text-muted">
+                                Saved {formatCurrency(summary.discountTotal)}
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 text-right">
                         {canEdit ? (
                           <Button

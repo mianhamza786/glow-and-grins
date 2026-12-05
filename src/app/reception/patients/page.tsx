@@ -10,11 +10,14 @@ const nav = [
 
 export default async function ReceptionPatientsPage() {
   const user = await requireSession(["reception"]);
-  const patients = await db.listPatients();
+  const [patients, visits] = await Promise.all([
+    db.listPatients(),
+    db.listVisits({ filter: { preset: "all" } }),
+  ]);
 
   return (
     <DashboardShell user={user} title="Reception Dashboard" nav={nav}>
-      <ReceptionPatientsList patients={patients} />
+      <ReceptionPatientsList patients={patients} visits={visits} />
     </DashboardShell>
   );
 }

@@ -119,7 +119,8 @@ export interface CreateVisitInput {
   patient?: CreatePatientInput;
   doctorId: string;
   procedureId: string;
-  discount: number;
+  /** Discount as a percentage of the original amount (0–100). */
+  discountPercent: number;
   products: { productId: string; quantity: number }[];
 }
 

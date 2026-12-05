@@ -31,7 +31,7 @@ export function PatientVisitForm({
     [procedures, category]
   );
   const [procedureId, setProcedureId] = useState(servicesInCategory[0]?.id ?? "");
-  const [discount, setDiscount] = useState(0);
+  const [discountPercent, setDiscountPercent] = useState(0);
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -69,7 +69,12 @@ export function PatientVisitForm({
   }, [selected, products]);
 
   const original = procedurePrice + productsTotal;
-  const total = Math.max(0, original - (Number.isFinite(discount) ? discount : 0));
+  const safePercent = Math.min(
+    100,
+    Math.max(0, Number.isFinite(discountPercent) ? discountPercent : 0)
+  );
+  const discountAmount = Math.round(((original * safePercent) / 100) * 100) / 100;
+  const total = Math.max(0, original - discountAmount);
 
   function setQty(id: string, qty: number) {
     setSelected((prev) => {
@@ -153,7 +158,7 @@ export function PatientVisitForm({
             <div>
               <Label>Search by Name, Phone, or CNIC</Label>
               <Input
-                value={search}
+                value={search ?? ""}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   if (selectedPatient) setSelectedPatient(null);
@@ -300,13 +305,16 @@ export function PatientVisitForm({
             </Select>
           </div>
           <div>
-            <Label>Discount (PKR)</Label>
+            <Label>Discount (%)</Label>
             <Input
-              name="discount"
+              name="discountPercent"
               type="number"
               min={0}
-              value={discount}
-              onChange={(e) => setDiscount(Number(e.target.value) || 0)}
+              max={100}
+              step={0.01}
+              value={discountPercent}
+              onChange={(e) => setDiscountPercent(Number(e.target.value) || 0)}
+              placeholder="e.g. 10"
             />
           </div>
         </div>
@@ -348,7 +356,8 @@ export function PatientVisitForm({
             <div className="space-y-1 text-sm">
               <p className="text-muted">
                 Procedure {formatCurrency(procedurePrice)} + Products{" "}
-                {formatCurrency(productsTotal)} − Discount {formatCurrency(discount)}
+                {formatCurrency(productsTotal)} − Discount {safePercent}% (
+                {formatCurrency(discountAmount)})
               </p>
               <p className="font-display text-3xl text-rose-dark">{formatCurrency(total)}</p>
               <p className="text-xs uppercase tracking-[0.14em] text-muted">Live Total</p>

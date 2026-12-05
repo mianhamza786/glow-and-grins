@@ -508,8 +508,10 @@ export const supabaseStore = {
       if (stockErr) throw new Error(stockErr.message);
     }
 
-    const discount = Math.max(0, Number(input.discount) || 0);
+    const discountPercent = Math.min(100, Math.max(0, Number(input.discountPercent) || 0));
     const originalAmount = procedure.price + productsTotal;
+    const discount =
+      Math.round(((originalAmount * discountPercent) / 100) * 100) / 100;
     const totalPaid = Math.max(0, originalAmount - discount);
 
     const { data: visitRow, error: visitErr } = await sb

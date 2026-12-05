@@ -16,7 +16,7 @@ export async function saveVisitAction(formData: FormData): Promise<{ error?: str
   const address = String(formData.get("address") ?? "").trim();
   const doctorId = String(formData.get("doctorId") ?? "");
   const procedureId = String(formData.get("procedureId") ?? "");
-  const discount = Number(formData.get("discount") ?? 0);
+  const discountPercent = Number(formData.get("discountPercent") ?? 0);
 
   const productIds = formData.getAll("productId").map(String);
   const quantities = formData.getAll("productQty").map((q) => Number(q));
@@ -46,7 +46,9 @@ export async function saveVisitAction(formData: FormData): Promise<{ error?: str
           : { name, phone, cnic, address },
       doctorId,
       procedureId,
-      discount: Number.isFinite(discount) ? discount : 0,
+      discountPercent: Number.isFinite(discountPercent)
+        ? Math.min(100, Math.max(0, discountPercent))
+        : 0,
       products,
     });
     revalidatePath("/reception/patients");

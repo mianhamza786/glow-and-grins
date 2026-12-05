@@ -6,6 +6,11 @@ import type { VisitWithDetails } from "@/lib/db/types";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 
 export function ReceiptView({ visit }: { visit: VisitWithDetails }) {
+  const discountPercent =
+    visit.originalAmount > 0
+      ? Math.round((visit.discount / visit.originalAmount) * 10000) / 100
+      : 0;
+
   return (
     <div className="mx-auto max-w-2xl">
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -94,7 +99,9 @@ export function ReceiptView({ visit }: { visit: VisitWithDetails }) {
             <span>{formatCurrency(visit.originalAmount)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted">Discount</span>
+            <span className="text-muted">
+              Discount{discountPercent > 0 ? ` (${discountPercent}%)` : ""}
+            </span>
             <span>-{formatCurrency(visit.discount)}</span>
           </div>
           <div className="flex justify-between border-t border-line pt-3 font-display text-xl text-ink">

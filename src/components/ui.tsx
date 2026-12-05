@@ -38,8 +38,13 @@ const fieldClass =
   "w-full rounded-xl border border-line bg-white/90 px-3.5 py-2.5 text-ink outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  const { className, ...rest } = props;
-  return <input className={cn(fieldClass, className)} {...rest} />;
+  const { className, value, ...rest } = props;
+  // Keep controlled inputs stable — never pass value={undefined}.
+  const normalized =
+    value === undefined
+      ? rest
+      : { ...rest, value: value === null || Number.isNaN(value as number) ? "" : value };
+  return <input className={cn(fieldClass, className)} {...normalized} />;
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
