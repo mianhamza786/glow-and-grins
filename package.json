@@ -3,11 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node ./node_modules/next/dist/bin/next dev --turbopack",
-    "build": "node ./node_modules/next/dist/bin/next build",
-    "start": "node ./node_modules/next/dist/bin/next start",
-    "lint": "node ./node_modules/eslint/bin/eslint.js .",
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint",
     "seed": "node --env-file=.env.local scripts/seed-supabase.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
