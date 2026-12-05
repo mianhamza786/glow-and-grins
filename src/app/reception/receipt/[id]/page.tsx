@@ -8,11 +8,14 @@ export const dynamic = "force-dynamic";
 
 export default async function ReceiptPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ wa?: string }>;
 }) {
   const user = await requireSession(["reception"]);
   const { id } = await params;
+  const { wa } = await searchParams;
   const visit = await db.getVisit(id);
   if (!visit) notFound();
 
@@ -26,7 +29,7 @@ export default async function ReceiptPage({
         { href: `/reception/receipt/${id}`, label: "Receipt" },
       ]}
     >
-      <ReceiptView visit={visit} />
+      <ReceiptView visit={visit} whatsappStatus={wa ?? null} />
     </DashboardShell>
   );
 }

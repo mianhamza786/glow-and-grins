@@ -5,7 +5,15 @@ import { Button } from "@/components/ui";
 import type { VisitWithDetails } from "@/lib/db/types";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 
-export function ReceiptView({ visit }: { visit: VisitWithDetails }) {
+export function ReceiptView({
+  visit,
+  publicView = false,
+  whatsappStatus,
+}: {
+  visit: VisitWithDetails;
+  publicView?: boolean;
+  whatsappStatus?: string | null;
+}) {
   const discountPercent =
     visit.originalAmount > 0
       ? Math.round((visit.discount / visit.originalAmount) * 10000) / 100
@@ -13,17 +21,40 @@ export function ReceiptView({ visit }: { visit: VisitWithDetails }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Receipt saved successfully</p>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => window.print()}>
-            Print Receipt
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => (window.location.href = "/reception")}>
-            New Visit
-          </Button>
+      {!publicView ? (
+        <div className="no-print mb-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">Receipt saved successfully</p>
+            <div className="flex gap-2">
+              <Button type="button" variant="secondary" onClick={() => window.print()}>
+                Print Receipt
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => (window.location.href = "/reception")}
+              >
+                New Visit
+              </Button>
+            </div>
+          </div>
+          {whatsappStatus === "sent" ? (
+            <p className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
+              Receipt sent to patient WhatsApp.
+            </p>
+          ) : null}
+          {whatsappStatus && whatsappStatus !== "sent" && whatsappStatus !== "skipped" ? (
+            <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+              WhatsApp not sent: {decodeURIComponent(whatsappStatus)}
+            </p>
+          ) : null}
+          {whatsappStatus === "skipped" ? (
+            <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-muted">
+              WhatsApp skipped — configure WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID.
+            </p>
+          ) : null}
         </div>
-      </div>
+      ) : null}
 
       <article className="receipt-sheet glass-panel rounded-2xl p-6 md:p-8">
         <header className="border-b border-line pb-5 text-center">

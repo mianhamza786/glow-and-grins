@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { sendVisitReceiptWhatsApp } from "@/lib/whatsapp";
 
 export async function saveVisitAction(formData: FormData): Promise<{ error?: string }> {
   await requireSession(["reception"]);
@@ -53,7 +54,15 @@ export async function saveVisitAction(formData: FormData): Promise<{ error?: str
     });
     revalidatePath("/reception/patients");
     revalidatePath("/reception");
-    redirect(`/reception/receipt/${visit.id}`);
+
+    const wa = await sendVisitReceiptWhatsApp(visit);
+    const waParam = wa.ok
+      ? "sent"
+      : wa.skipped
+        ? "skipped"
+        : encodeURIComponent(wa.reason.slice(0, 120));
+
+    redirect(`/reception/receipt/${visit.id}?wa=${waParam}`);
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e) throw e; // Next.js redirect
     return { error: e instanceof Error ? e.message : "Failed to save visit." };
